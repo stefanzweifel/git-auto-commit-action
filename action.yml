@@ -120,6 +120,10 @@ inputs:
     description: Suppress the security warning emitted when the action runs on a `pull_request_target` event.
     required: false
     default: false
+  allow_new_gitlinks:
+    description: Allow the commit to add new gitlinks (mode 160000 entries, created when `git add` stages a directory that contains its own `.git` directory). By default the action fails instead. Updates to existing submodules are always allowed.
+    required: false
+    default: false
   internal_git_binary:
     description: Internal use only! Path to git binary used to check if git is available. (Don't change this!)
     required: false

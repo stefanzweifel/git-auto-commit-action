@@ -142,6 +142,10 @@ The following is an extended example with all available options.
     # section below for context before disabling this warning.
     disable_pull_request_target_trigger_warning: false
 
+    # Optional. Allow the commit to add new gitlinks (nested git repositories
+    # or new submodules). See "Nested git repositories and new submodules" below.
+    allow_new_gitlinks: false
+
     # Optional. Shell snippets to run around each git operation. Each hook
     # is evaluated in the same bash process as the action — `set -eu` is
     # in effect, the working directory is your repository, and all
@@ -368,6 +372,14 @@ If you would like to prevent this, you can add `skip-checks:true` to the commit 
 ### Change to file is not detected
 
 Does your workflow change a file, but "git-auto-commit" does not detect the change? Check the `.gitignore` that applies to the respective file. You might have accidentally marked the file to be ignored by git.
+
+### Nested git repositories and new submodules
+
+If a directory covered by `file_pattern` contains its own `.git` directory, `git add` doesn't stage the files in that directory. It stages a gitlink instead: a mode `160000` entry that points to the nested repository's current commit. git only prints a warning and exits successfully.
+
+The action fails when the commit would add such a gitlink, or turn an existing file or directory into one, and lists the affected paths. Remove the nested `.git` directory or exclude the path from `file_pattern`.
+
+Updates to existing submodules are not affected. If you add a submodule on purpose, for example with `git submodule add` in a `before_add_hook`, set `allow_new_gitlinks: true`.
 
 ## Advanced Uses
 

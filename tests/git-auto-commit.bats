@@ -42,6 +42,7 @@ setup() {
     export INPUT_DISABLE_GLOBBING=false
     export INPUT_CREATE_BRANCH=false
     export INPUT_DISABLE_PULL_REQUEST_TARGET_TRIGGER_WARNING=false
+    export INPUT_ALLOW_NEW_GITLINKS=false
     export INPUT_INTERNAL_GIT_BINARY=git
     export INPUT_BEFORE_ADD_HOOK=""
     export INPUT_AFTER_ADD_HOOK=""
@@ -1896,4 +1897,103 @@ END
 
     run git -C "${FAKE_LOCAL_REPOSITORY}" log -1 --pretty=%B
     assert_line "message rewritten by hook"
+}
+
+_create_nested_repository() {
+    local path=${1}
+    git init --quiet "${path}"
+    git -C "${path}" commit --quiet --allow-empty -m "Nested commit"
+}
+
+@test "It refuses to commit a directory containing a nested git repository" {
+    touch "${FAKE_LOCAL_REPOSITORY}"/new-file-1.txt
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-repo"
+
+    run git_auto_commit
+
+    assert_failure
+    assert_line --partial "::error::Refusing to commit new gitlink(s): nested-repo."
+
+    run cat_github_output
+    refute_line -e "commit_hash=[0-9a-f]{40}$"
+
+    # Nothing has been pushed to the remote
+    run git --git-dir="${FAKE_REMOTE}" log -n 1 --pretty=%s
+    assert_output "Init Remote Repository"
+}
+
+@test "It lists every new gitlink in the error message" {
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-a"
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-b"
+
+    run git_auto_commit
+
+    assert_failure
+    assert_line --partial "::error::Refusing to commit new gitlink(s): nested-a, nested-b."
+}
+
+@test "It refuses to commit a gitlink that replaces an existing file" {
+    rm "${FAKE_LOCAL_REPOSITORY}"/remote-files1.txt
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/remote-files1.txt"
+
+    run git_auto_commit
+
+    assert_failure
+    assert_line --partial "::error::Refusing to commit new gitlink(s): remote-files1.txt."
+}
+
+@test "It refuses to commit a nested git repository when skip_dirty_check is true" {
+    INPUT_SKIP_DIRTY_CHECK=true
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-repo"
+
+    run git_auto_commit
+
+    assert_failure
+    assert_line --partial "::error::Refusing to commit new gitlink(s): nested-repo."
+}
+
+@test "It commits when a nested git repository is outside of file_pattern" {
+    INPUT_FILE_PATTERN="*.txt"
+    touch "${FAKE_LOCAL_REPOSITORY}"/new-file-1.txt
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-repo"
+
+    run git_auto_commit
+
+    assert_success
+    assert_line "::debug::No new gitlinks staged."
+
+    run git --git-dir="${FAKE_REMOTE}" ls-tree --name-only -r "${FAKE_DEFAULT_BRANCH}"
+    assert_line "new-file-1.txt"
+    refute_line "nested-repo"
+}
+
+@test "It commits a nested git repository as a gitlink when allow_new_gitlinks is true" {
+    INPUT_ALLOW_NEW_GITLINKS=true
+    _create_nested_repository "${FAKE_LOCAL_REPOSITORY}/nested-repo"
+
+    run git_auto_commit
+
+    assert_success
+    assert_line "::debug::allow_new_gitlinks is true. Skipping gitlink check."
+
+    run git --git-dir="${FAKE_REMOTE}" ls-tree "${FAKE_DEFAULT_BRANCH}" nested-repo
+    assert_output -e "^160000 commit [0-9a-f]{40}"$'\t'"nested-repo$"
+}
+
+@test "It commits an update to an existing submodule" {
+    cd "${FAKE_LOCAL_REPOSITORY}"
+    git -c protocol.file.allow=always submodule add --quiet "${FAKE_REMOTE}" sub
+    git commit --quiet -m "Add submodule"
+    git push --quiet origin "${FAKE_DEFAULT_BRANCH}"
+
+    git -C sub commit --quiet --allow-empty -m "Bump submodule"
+    NEW_SUBMODULE_SHA=$(git -C sub rev-parse HEAD)
+
+    run git_auto_commit
+
+    assert_success
+    assert_line "::debug::No new gitlinks staged."
+
+    run git --git-dir="${FAKE_REMOTE}" rev-parse "${FAKE_DEFAULT_BRANCH}:sub"
+    assert_output "${NEW_SUBMODULE_SHA}"
 }

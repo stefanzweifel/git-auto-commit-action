@@ -82,6 +82,7 @@ _main() {
         # for more details.)
         if [ -n "$(git diff --staged)" ] || "$INPUT_SKIP_DIRTY_CHECK"; then
             _run_hook "before_commit_hook" "$INPUT_BEFORE_COMMIT_HOOK"
+            _check_for_new_gitlinks
             _local_commit
             _run_hook "after_commit_hook" "$INPUT_AFTER_COMMIT_HOOK"
 
@@ -204,6 +205,36 @@ _add_files() {
 
     # shellcheck disable=SC2086
     git add ${INPUT_ADD_OPTIONS} ${INPUT_FILE_PATTERN:+"${INPUT_FILE_PATTERN_EXPANDED[@]}"};
+}
+
+# `git add` stages a directory that contains its own `.git` directory as a
+# gitlink (mode 160000) instead of its files, prints a warning and exits 0.
+# Refuse to commit gitlinks that are new or replace a file or directory.
+# Updates to existing submodules (160000 -> 160000) are allowed.
+_check_for_new_gitlinks() {
+    if "$INPUT_ALLOW_NEW_GITLINKS"; then
+        _log "debug" "allow_new_gitlinks is true. Skipping gitlink check.";
+        return
+    fi
+
+    local newGitlinks
+    # Raw line: ":oldmode newmode oldsha newsha status<TAB>path[<TAB>newpath]"
+    newGitlinks="$(git diff --cached --raw --no-abbrev | awk -F'\t' '
+        /^:/ {
+            split($1, meta, " ")
+            oldmode = substr(meta[1], 2)
+            newmode = meta[2]
+            if (newmode == "160000" && oldmode != "160000") {
+                print (NF >= 3 ? $3 : $2)
+            }
+        }')";
+
+    if [ -n "$newGitlinks" ]; then
+        _log "error" "Refusing to commit new gitlink(s): $(echo "$newGitlinks" | paste -sd ',' - | sed 's/,/, /g'). git add staged a directory that contains its own .git directory as a reference to a commit (mode 160000) instead of its files. Remove the nested .git directory or exclude the path from file_pattern. Set allow_new_gitlinks to true if you meant to add a submodule.";
+        exit 1;
+    fi
+
+    _log "debug" "No new gitlinks staged.";
 }
 
 _local_commit() {
