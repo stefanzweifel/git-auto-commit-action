@@ -182,6 +182,10 @@ _switch_to_branch() {
     # If `skip_checkout`-input is true, skip the entire checkout step.
     if "$INPUT_SKIP_CHECKOUT"; then
         _log "debug" "git-checkout will not be executed.";
+    elif [ -z "$INPUT_BRANCH" ] || [ "$INPUT_BRANCH" = "$(git symbolic-ref --short -q HEAD || true)" ]; then
+        # Checking out the current branch is a no-op, except that it discards
+        # an in-progress merge (MERGE_HEAD), e.g. `git merge --no-commit`.
+        _log "debug" "Already on the target branch. git-checkout will not be executed.";
     else
         _log "debug" "git-checkout will be executed.";
         # Create new local branch if `create_branch`-input is true

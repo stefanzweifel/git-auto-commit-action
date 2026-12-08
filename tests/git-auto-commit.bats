@@ -220,6 +220,33 @@ cat_github_output() {
     refute_line -e "commit_hash=[0-9a-f]{40}$"
 }
 
+@test "It commits a merge that has no file changes when skip_dirty_check is true" {
+    git checkout -q -b other
+    touch "${FAKE_LOCAL_REPOSITORY}"/other-file.txt
+    git add .
+    git commit -q -m "Other"
+    git checkout -q "${FAKE_DEFAULT_BRANCH}"
+
+    # Merge without changing any file and leave the merge uncommitted
+    git merge --strategy=ours --no-commit other
+    assert [ -e .git/MERGE_HEAD ]
+
+    INPUT_SKIP_DIRTY_CHECK=true
+
+    run git_auto_commit
+
+    assert_success
+
+    # The merge commit has both parents
+    run git rev-list --parents -n 1 HEAD
+    assert_equal "$(echo "$output" | wc -w)" 3
+
+    run git rev-parse HEAD
+    local_sha=$output
+    run git rev-parse "origin/${FAKE_DEFAULT_BRANCH}"
+    assert_equal "$output" "$local_sha"
+}
+
 @test "It applies INPUT_ADD_OPTIONS when adding files" {
     INPUT_STATUS_OPTIONS="--untracked-files=no"
     INPUT_ADD_OPTIONS="-u"
