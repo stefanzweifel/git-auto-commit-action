@@ -183,6 +183,7 @@ runs:
         INPUT_BEFORE_PUSH_HOOK: ${{ inputs.before_push_hook }}
         INPUT_AFTER_PUSH_HOOK: ${{ inputs.after_push_hook }}
         INPUT_DISABLE_PULL_REQUEST_TARGET_TRIGGER_WARNING: ${{ inputs.disable_pull_request_target_trigger_warning }}
+        INPUT_ALLOW_NEW_GITLINKS: ${{ inputs.allow_new_gitlinks }}
         INPUT_INTERNAL_GIT_BINARY: ${{ inputs.internal_git_binary }}
 
 branding:

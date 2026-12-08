@@ -47,7 +47,7 @@ Please include as much of the following as you can, to help us triage quickly:
 ## Scope
 
 This policy covers the `git-auto-commit-action` code in this repository
-(`entrypoint.sh`, `index.js`, and `action.yml`).
+(`entrypoint.sh` and `action.yml`).
 
 Because this Action runs inside your GitHub Actions workflows, the most common
 security risks come from **how it is used** rather than from the Action itself.
