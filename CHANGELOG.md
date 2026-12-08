@@ -5,9 +5,22 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](http://keepachangelog.com/en/1.0.0/)
 and this project adheres to [Semantic Versioning](http://semver.org/spec/v2.0.0.html).
 
-## [Unreleased](https://github.com/stefanzweifel/git-auto-commit-action/compare/v7.2.1...HEAD)
+## [Unreleased](https://github.com/stefanzweifel/git-auto-commit-action/compare/v7.3.0...HEAD)
 
 > TBD
+
+## [v7.3.0](https://github.com/stefanzweifel/git-auto-commit-action/compare/v7.2.1...v7.3.0) - 2026-12-08
+
+### Security
+
+- Refuse to commit new gitlinks staged by `git add` ([GHSA-c42m-j9j8-v392](https://github.com/stefanzweifel/git-auto-commit-action/security/advisories/GHSA-c42m-j9j8-v392)). Reported by [@stilwel](https://github.com/stilwel)
+  
+  When a directory covered by `file_pattern` contains its own `.git` directory, `git add` stages it as a gitlink (mode `160000`) instead of its files and exits successfully. The action now fails when the commit would add a gitlink or turn an existing file or directory into one, and lists the affected paths. Updates to existing submodules are still allowed.
+  
+
+### Added
+
+- Add `allow_new_gitlinks` input to skip the gitlink check. Set it to `true` if your workflow adds submodules on purpose, for example with `git submodule add` in a `before_add_hook`.
 
 ## [v7.2.1](https://github.com/stefanzweifel/git-auto-commit-action/compare/v7.2.0...v7.2.1) - 2026-10-22
 
