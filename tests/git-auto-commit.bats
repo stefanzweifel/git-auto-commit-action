@@ -239,7 +239,7 @@ cat_github_output() {
 
     # The merge commit has both parents
     run git rev-list --parents -n 1 HEAD
-    assert_equal "$(echo "$output" | wc -w)" 3
+    assert_equal "$(echo "$output" | wc -w | tr -d " ")" 3
 
     run git rev-parse HEAD
     local_sha=$output
