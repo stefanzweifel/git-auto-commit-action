@@ -133,14 +133,58 @@ inputs:
 outputs:
   changes_detected:
     description: Value is "true" if matching changes were detected and committed. Value is "false" if no matching changes were detected or only CRLF changes were staged. Not set in `create_git_tag_only` mode.
+    value: ${{ steps.git-auto-commit.outputs.changes_detected }}
   commit_hash:
     description: Full hash of the created commit. Only set when a commit was actually made (i.e. `changes_detected` is "true").
+    value: ${{ steps.git-auto-commit.outputs.commit_hash }}
   create_git_tag_only:
     description: Set to "true" when the action ran in `create_git_tag_only` mode. Never set to "false".
+    value: ${{ steps.git-auto-commit.outputs.create_git_tag_only }}
 
 runs:
-  using: 'node24'
-  main: 'index.js'
+  using: composite
+  steps:
+    - id: git-auto-commit
+      shell: bash
+      # Run the script in its own bash process so it keeps its own `set -eu`
+      # and does not inherit `-o pipefail` from the composite step shell.
+      # $GITHUB_ACTION_PATH is used because the github.action_path expression can
+      # resolve to the host path inside container jobs.
+      run: bash "$GITHUB_ACTION_PATH/entrypoint.sh"
+      # Inputs are passed as environment variables, never interpolated into
+      # `run`, so input values can't inject shell code.
+      env:
+        INPUT_COMMIT_MESSAGE: ${{ inputs.commit_message }}
+        INPUT_BRANCH: ${{ inputs.branch }}
+        INPUT_COMMIT_OPTIONS: ${{ inputs.commit_options }}
+        INPUT_ADD_OPTIONS: ${{ inputs.add_options }}
+        INPUT_STATUS_OPTIONS: ${{ inputs.status_options }}
+        INPUT_FILE_PATTERN: ${{ inputs.file_pattern }}
+        INPUT_REPOSITORY: ${{ inputs.repository }}
+        INPUT_COMMIT_USER_NAME: ${{ inputs.commit_user_name }}
+        INPUT_COMMIT_USER_EMAIL: ${{ inputs.commit_user_email }}
+        INPUT_COMMIT_AUTHOR: ${{ inputs.commit_author }}
+        INPUT_TAG_NAME: ${{ inputs.tag_name }}
+        INPUT_TAGGING_MESSAGE: ${{ inputs.tagging_message }}
+        INPUT_PUSH_OPTIONS: ${{ inputs.push_options }}
+        INPUT_SKIP_DIRTY_CHECK: ${{ inputs.skip_dirty_check }}
+        INPUT_SKIP_FETCH: ${{ inputs.skip_fetch }}
+        INPUT_SKIP_CHECKOUT: ${{ inputs.skip_checkout }}
+        INPUT_SKIP_PUSH: ${{ inputs.skip_push }}
+        INPUT_DISABLE_GLOBBING: ${{ inputs.disable_globbing }}
+        INPUT_CREATE_BRANCH: ${{ inputs.create_branch }}
+        INPUT_CREATE_GIT_TAG_ONLY: ${{ inputs.create_git_tag_only }}
+        INPUT_BEFORE_ADD_HOOK: ${{ inputs.before_add_hook }}
+        INPUT_AFTER_ADD_HOOK: ${{ inputs.after_add_hook }}
+        INPUT_BEFORE_COMMIT_HOOK: ${{ inputs.before_commit_hook }}
+        INPUT_AFTER_COMMIT_HOOK: ${{ inputs.after_commit_hook }}
+        INPUT_BEFORE_TAG_HOOK: ${{ inputs.before_tag_hook }}
+        INPUT_AFTER_TAG_HOOK: ${{ inputs.after_tag_hook }}
+        INPUT_BEFORE_PUSH_HOOK: ${{ inputs.before_push_hook }}
+        INPUT_AFTER_PUSH_HOOK: ${{ inputs.after_push_hook }}
+        INPUT_DISABLE_PULL_REQUEST_TARGET_TRIGGER_WARNING: ${{ inputs.disable_pull_request_target_trigger_warning }}
+        INPUT_ALLOW_NEW_GITLINKS: ${{ inputs.allow_new_gitlinks }}
+        INPUT_INTERNAL_GIT_BINARY: ${{ inputs.internal_git_binary }}
 
 branding:
   icon: 'git-commit'
